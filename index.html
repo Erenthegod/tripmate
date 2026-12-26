@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>JARVIS</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#03070d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JARVIS">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--c:rgb(0,212,255);--cr:0,212,255;--bg:#03070d;--dim:#6d8794;--g:#39ff14}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:#d8f3ff;font:14px/1.45 -apple-system,system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:flex;flex-direction:column;height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+claude-header{display:block}
+.top{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-bottom:1px solid rgba(var(--cr),.3);transition:all .6s}
+.top b{letter-spacing:.3em;color:var(--c);font-size:13px;transition:color .6s}
+.sw{display:flex;gap:6px}
+.sw button{background:none;border:1px solid rgba(var(--cr),.4);color:var(--dim);border-radius:14px;padding:3px 10px;font-size:11px;letter-spacing:.1em}
+.sw button.on{color:#000;background:var(--c);border-color:var(--c)}
+#stage{position:relative;height:30vh;min-height:190px;flex:none}
+#cv{width:100%;height:100%;display:block}
+#stage.lis{box-shadow:inset 0 0 40px rgba(var(--cr),.45)}
+#stage{cursor:pointer}
+#st{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:11px;letter-spacing:.2em;color:var(--c);transition:color .6s}
+</style>
+<style>
+#boot{position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 40%,#04202e,#02060a 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#00d4ff;text-align:center;padding:24px}
+#boot .ring{width:150px;height:150px;border-radius:50%;border:2px solid #00d4ff;box-shadow:0 0 30px #00d4ff88,inset 0 0 30px #00d4ff55;display:flex;align-items:center;justify-content:center;font-size:13px;letter-spacing:.3em;animation:bp 2s ease-in-out infinite}
+@keyframes bp{50%{transform:scale(1.07);box-shadow:0 0 50px #00d4ffcc,inset 0 0 40px #00d4ff88}}
+#boot p{color:#6d8794;font-size:12px;max-width:280px}
+</style>
+<div id="boot" role="button" tabindex="0" aria-label="Activate JARVIS"><div class="ring">TAP</div><b style="letter-spacing:.35em">J.A.R.V.I.S</b><p>Tap to activate. Allow the microphone when asked. JARVIS will greet you, then listen for "Hey Jarvis" or "Hey Friday".</p></div>
+<div id="app">
+  
+  <div class="top"><b id="nm">JARVIS</b><div class="sw"><button id="hf" title="Hands-free voice">🎧 WAKE WORD</button><button id="bj" class="on">JARVIS</button><button id="bf">FRIDAY</button></div></div>
+  <div id="stage"><canvas id="cv"></canvas><div id="st">STANDBY</div></div>
+
+<style>
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:6px 10px;flex:none;scrollbar-width:none}
+.tabs button{flex:none;background:none;border:1px solid rgba(var(--cr),.3);color:var(--dim);border-radius:14px;padding:4px 12px;font-size:12px;transition:all .6s}
+.tabs button.on{color:var(--c);border-color:var(--c);background:rgba(var(--cr),.12)}
+.view{flex:1;min-height:0;overflow-y:auto;padding:4px 12px 10px;display:none}
+.view.on{display:block}
+.card{border:1px solid rgba(var(--cr),.3);border-radius:10px;padding:10px;margin:8px 0;background:rgba(var(--cr),.05);transition:border-color .6s}
+.card h3{font-size:11px;letter-spacing:.2em;color:var(--c);margin-bottom:6px;font-weight:600;transition:color .6s}
+.card input,.card textarea,.card select{width:100%;background:#06121b;border:1px solid rgba(var(--cr),.35);color:#d8f3ff;border-radius:8px;padding:8px;font:inherit;margin:3px 0}
+.row{display:flex;gap:6px}.row>*{flex:1;min-width:0}
+.btn{background:rgba(var(--cr),.15);border:1px solid var(--c);color:var(--c);border-radius:8px;padding:8px 12px;font:inherit;transition:all .6s}
+.btn:disabled{opacity:.4}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chips a,.chip{display:inline-block;border:1px solid rgba(var(--cr),.5);color:var(--c);border-radius:14px;padding:4px 10px;font-size:12px;text-decoration:none}
+.msg{margin:8px 0;padding:8px 10px;border-radius:10px;max-width:92%;white-space:pre-wrap;word-wrap:break-word}
+.msg.user{margin-left:auto;background:rgba(57,255,20,.1);border:1px solid rgba(57,255,20,.35)}
+.msg.ai{background:rgba(var(--cr),.1);border:1px solid rgba(var(--cr),.4)}
+.msg small{display:block;color:var(--dim);font-size:10px;letter-spacing:.15em;margin-bottom:2px}
+.dim{color:var(--dim);font-size:12px}
+.err{color:#ff7a7a;font-size:12px}
+.li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed rgba(var(--cr),.2)}
+iframe.pv{width:100%;height:320px;border:1px solid rgba(var(--cr),.4);border-radius:8px;background:#fff;margin-top:6px}
+#log{font:11px/1.5 ui-monospace,monospace;color:var(--dim);max-height:140px;overflow:auto}
+</style>
+  <div class="tabs" id="tabs">
+    <button data-t="chat" class="on">CHAT</button><button data-t="info">WEATHER · NEWS</button><button data-t="media">MUSIC · FLIGHTS</button><button data-t="life">MONEY · CONTACTS</button><button data-t="lab">LAB</button><button data-t="set">SETTINGS</button>
+  </div>
+
+  <div class="view on" id="v-chat"><div id="msgs"><div class="msg ai"><small>JARVIS</small>Standing by. Tap the glowing screen to activate voice, or type below.</div></div></div>
+
+  <div class="view" id="v-info">
+    <div class="card"><h3>WEATHER</h3><div class="row"><input id="city" value="Tempe, AZ" aria-label="City"><button class="btn" id="wgo" style="flex:none">REFRESH</button></div><div id="wout" class="dim">Tap refresh. Uses a web search, so it takes a few seconds.</div></div>
+    <div class="card"><h3>NEWS</h3><div class="row"><input id="ntopic" value="top headlines" aria-label="News topic"><button class="btn" id="ngo" style="flex:none">FETCH</button></div><div id="nout" class="dim">Pick a topic, such as "India", "AI" or "NBA".</div></div>
+  </div>
+
+  <div class="view" id="v-media">
+    <div class="card"><h3>MUSIC QUICK LAUNCH</h3><div class="chips" id="presets"></div>
+      <div class="row"><input id="mq" placeholder="Search any song or artist" aria-label="Music search"><button class="btn" id="mgo" style="flex:none">GO</button></div>
+      <div class="dim" id="mout">Links open YouTube or Spotify outside this page. A web page can't play audio in the background like the PC version did.</div></div>
+    <div class="card"><h3>FLIGHT WATCH</h3>
+      <div class="row"><input id="ff" placeholder="From (MCO)" aria-label="From"><input id="ft" placeholder="To (DFW)" aria-label="To"></div>
+      <input id="fd" placeholder="Date, e.g. Jan 20 2027" aria-label="Date">
+      <button class="btn" id="fgo" style="width:100%;margin-top:4px">CHECK NOW</button>
+      <div id="fout" class="dim">A web-search estimate, run when you tap. It isn't a live airline feed and can't poll every 5 minutes.</div></div>
+  </div>
+
+  <div class="view" id="v-life">
+    <div class="card"><h3>EXPENSES</h3>
+      <div class="row"><input id="ea" type="number" inputmode="decimal" placeholder="Amount" aria-label="Amount"><input id="ec" placeholder="Category" aria-label="Category"></div>
+      <input id="en" placeholder="Note" aria-label="Note"><button class="btn" id="ego" style="width:100%;margin-top:4px">ADD</button>
+      <div id="elist"></div><div id="etot" class="dim"></div></div>
+    <div class="card"><h3>REMINDERS</h3>
+      <input id="rt" placeholder="Remind me to…" aria-label="Reminder text"><input id="rw" type="datetime-local" aria-label="When">
+      <button class="btn" id="rgo" style="width:100%;margin-top:4px">ADD REMINDER</button>
+      <div id="rlist"></div>
+      <div class="dim">In-app alerts fire while JARVIS is open. Tap CALENDAR on a reminder for a real iPhone alert even when the app is closed.</div></div>
+    <div class="card"><h3>EMAIL</h3>
+      <input id="mto" type="email" placeholder="To (email address)" aria-label="To"><input id="msub" placeholder="Subject" aria-label="Subject">
+      <textarea id="mbody" rows="3" placeholder="Message" aria-label="Message body"></textarea>
+      <button class="btn" id="mgo2" style="width:100%;margin-top:4px">OPEN IN MAIL APP</button><div id="mstat" class="dim">Opens a ready-made message in your Mail app. You press send.</div></div>
+    <div class="card"><h3>CONTACTS</h3>
+      <div class="row"><input id="cn" placeholder="Name" aria-label="Name"><input id="cp" inputmode="tel" placeholder="+1 602 555 0100" aria-label="Phone"></div>
+      <button class="btn" id="cgo" style="width:100%;margin-top:4px">SAVE</button><div id="clist"></div>
+      <div id="dbnote" class="dim"></div></div>
+  </div>
+
+  <div class="view" id="v-lab">
+    <div class="card"><h3>JARVIS vs FRIDAY</h3><input id="dt" value="Is a hot dog a sandwich?" aria-label="Debate topic"><button class="btn" id="dgo" style="width:100%;margin-top:4px">START DEBATE (4 TURNS)</button><div id="dout"></div></div>
+    <div class="card"><h3>PHOTO ANALYSIS</h3><input id="pf" type="file" accept="image/*" aria-label="Photo"><input id="pq" value="What is in this image?" aria-label="Question"><button class="btn" id="pgo" style="width:100%;margin-top:4px">ANALYZE</button><div id="pout" class="dim">Pick a screenshot or photo.</div></div>
+    <div class="card"><h3>WEBSITE BUILDER</h3><textarea id="wb" rows="2" aria-label="Site description">A landing page for a coffee cart</textarea><button class="btn" id="wbgo" style="width:100%;margin-top:4px">BUILD</button><div id="wbout"></div></div>
+    <div class="card"><h3>DAILY SUMMARY</h3><button class="btn" id="sgo" style="width:100%">SUMMARIZE TODAY</button><div id="sout" class="dim"></div></div>
+    <div class="card"><h3>TELEMETRY</h3><div id="log"></div></div>
+  </div>
+
+  <div class="view" id="v-set">
+    <div class="card"><h3>ANTHROPIC API KEY</h3>
+      <input id="sk" type="password" placeholder="sk-ant-..." autocomplete="off" aria-label="API key">
+      <select id="sm" aria-label="Model"><option value="claude-sonnet-5-5">Sonnet 5.5 (balanced, default)</option><option value="claude-haiku-5-5">Haiku 5.5 (fastest, cheapest)</option><option value="claude-opus-5-6">Opus 5.6 (smartest, slower)</option></select>
+      <div class="row" style="margin-top:4px"><button class="btn" id="sks">SAVE</button><button class="btn" id="skt">TEST</button></div>
+      <div id="skout" class="dim">The key stays on this phone only and goes straight to Anthropic. Create a key at console.anthropic.com and set a monthly spend limit there. Anyone holding your unlocked phone could use it.</div></div>
+    <div class="card"><h3>VOICE TIPS</h3><div class="dim">Say "Hey Jarvis" or "Hey Friday" followed by your request. After a reply you can keep talking for about 25 seconds without the wake word. Tap the sphere to talk without it. iPhone voices: Daniel (JARVIS) and Moira (FRIDAY) sound best; download them in iPhone Settings, Accessibility, Spoken Content, Voices.</div></div>
+  </div>
+
+<style>
+#bar{display:flex;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid rgba(var(--cr),.3);flex:none}
+#in{flex:1;min-width:0;background:#04100a;border:1px solid var(--g);color:var(--g);border-radius:20px;padding:10px 14px;font:inherit;outline:none}
+#in::placeholder{color:rgba(57,255,20,.45)}
+.ib{flex:none;width:40px;height:40px;border-radius:50%;background:none;border:1px solid var(--c);color:var(--c);font-size:16px;transition:all .6s}
+.ib.on{background:var(--c);color:#000}
+</style>
+  <div id="bar">
+    <button class="ib" id="web" title="Web search" aria-label="Toggle web search">🌐</button>
+    <button class="ib" id="mic" title="Dictate" aria-label="Dictate" hidden>🎙</button>
+    <input id="in" placeholder="Message JARVIS…" autocomplete="off" aria-label="Message">
+    <button class="ib" id="snd" aria-label="Send">➤</button>
+    <button class="ib on" id="spk" title="Voice replies" aria-label="Toggle voice replies">🔊</button>
+  </div>
+</div>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const AG={
+  jarvis:{name:'JARVIS',call:'sir',rgb:[0,212,255],voice:'glassy',persona:'You are JARVIS, a formal, dry-witted British butler AI. Address the user as "sir". Be precise and understated.'},
+  friday:{name:'FRIDAY',call:'boss',rgb:[255,61,172],voice:'airy',persona:'You are FRIDAY, a warm, quick, friendly Irish AI. Address the user as "boss". Be upbeat and casual.'}
+};
+let cur='jarvis',lang='en',hist=[],webOn=false,speakOn=true,busy=false,pend=[];
+let capsReady=false,sample=null,tts=null,dict=null,db=null,uid=null,speaking=false,listening=false;
+let expenses=[],contacts=[],reminders=[];
+const logs=[];
+function log(m){logs.unshift(new Date().toLocaleTimeString()+'  '+m);logs.length=30;$('#log').textContent=logs.join('\n')}
+
+// ---------- agent morph ----------
+function setAgent(k){
+  cur=k;const a=AG[k],[r,g,b]=a.rgb,s=document.documentElement.style;
+  s.setProperty('--c',`rgb(${r},${g},${b})`);s.setProperty('--cr',`${r},${g},${b}`);
+  $('#nm').textContent=a.name;$('#bj').classList.toggle('on',k==='jarvis');$('#bf').classList.toggle('on',k==='friday');
+  $('#in').placeholder='Message '+a.name+'…';tgt.set(r/255,g/255,b/255);log('agent → '+a.name);
+}
+$('#bj').onclick=()=>setAgent('jarvis');$('#bf').onclick=()=>setAgent('friday');
+
+// ---------- sphere ----------
+const tgt={r:0,g:.83,b:1,set(r,g,b){this.r=r;this.g=g;this.b=b}};
+let sphere,rings=[],renderer,scene,camera,mats=[];
+function initSphere(){
+  if(!window.THREE)return;
+  const cv=$('#cv');renderer=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,3));
+  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(50,1,.1,50);camera.position.z=5.4;
+  // soft round glow sprite so points aren't tiny hard squares on retina screens
+  const sc=document.createElement('canvas');sc.width=sc.height=64;const sx=sc.getContext('2d'),gr=sx.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.7)');gr.addColorStop(1,'rgba(255,255,255,0)');sx.fillStyle=gr;sx.fillRect(0,0,64,64);
+  const tex=new THREE.CanvasTexture(sc);
+  const shell=(n,rad,size,op)=>{const p=new Float32Array(n*3);
+    for(let i=0;i<n;i++){const u=Math.random()*2-1,t=Math.random()*6.2832,r=Math.sqrt(1-u*u);p[i*3]=rad*r*Math.cos(t);p[i*3+1]=rad*u;p[i*3+2]=rad*r*Math.sin(t)}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+    const m=new THREE.PointsMaterial({size,map:tex,color:0x00d4ff,transparent:true,opacity:op,depthWrite:false,blending:THREE.AdditiveBlending});mats.push(m);
+    const o=new THREE.Points(g,m);scene.add(o);return o};
+  sphere=shell(6500,1.35,.075,.95);
+  const core=shell(1400,.8,.06,.55);core.userData.core=1;rings.push(core);
+  [1.75,2.0,2.25].forEach((r,i)=>{const m=new THREE.MeshBasicMaterial({color:0x00d4ff,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false});mats.push(m);
+    const t=new THREE.Mesh(new THREE.TorusGeometry(r,.012,8,120),m);t.rotation.x=1+i*.55;t.rotation.y=i*.7;rings.push(t);scene.add(t)});
+  const fit=()=>{const w=cv.clientWidth,h=cv.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};
+  new ResizeObserver(fit).observe(cv);fit();
+  const col=new THREE.Color(0x00d4ff);
+  (function loop(){requestAnimationFrame(loop);const k=speaking?3:busy?2:1;
+    col.r+=(tgt.r-col.r)*.06;col.g+=(tgt.g-col.g)*.06;col.b+=(tgt.b-col.b)*.06;
+    mats.forEach(m=>m.color.copy(col));
+    sphere.rotation.y+=.003*k;sphere.rotation.x+=.001*k;
+    const s=1+(speaking?Math.sin(Date.now()/90)*.05:0);sphere.scale.setScalar(s);
+    rings.forEach((r,i)=>{if(r.userData.core){r.rotation.y-=.006*k;return}r.rotation.z+=.004*(i%2?-1:1)*k;r.rotation.x+=.002*k});
+    renderer.render(scene,camera)})();
+}
+initSphere();
+function status(t){$('#st').textContent=t}
+
+
+// ---------- storage (this phone only) ----------
+const store={get(k,d){try{const v=localStorage.getItem('jv_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('jv_'+k,JSON.stringify(v))}catch(e){}}};
+expenses=store.get('expenses',[]);contacts=store.get('contacts',[]);reminders=store.get('reminders',[]);
+async function put(name,arr,obj){obj.id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);arr.push(obj);store.set(name,arr)}
+async function del(name,arr,id){const i=arr.findIndex(x=>x.id===id);if(i>=0)arr.splice(i,1);store.set(name,arr)}
+function total(){return expenses.reduce((a,e)=>a+(+e.amount||0),0)}
+function renderExp(){
+  const el=$('#elist');el.textContent='';
+  expenses.slice(-8).reverse().forEach(e=>{const d=document.createElement('div');d.className='li';
+    const a=document.createElement('span');a.textContent=`$${(+e.amount).toFixed(2)} · ${e.category||'misc'}${e.note?' · '+e.note:''}`;
+    const x=document.createElement('button');x.className='chip';x.style.background='none';x.textContent='✕';x.setAttribute('aria-label','Delete');
+    x.onclick=async()=>{await del('expenses',expenses,e.id);renderExp()};d.append(a,x);el.append(d)});
+  $('#etot').textContent=expenses.length?`Total: $${total().toFixed(2)} across ${expenses.length} entries`:'No expenses yet.';
+}
+function digits(p){return String(p||'').replace(/[^\d]/g,'')}
+function renderCon(){
+  const el=$('#clist');el.textContent='';
+  contacts.forEach(c=>{const d=document.createElement('div');d.className='li';
+    const a=document.createElement('span');a.textContent=c.name+' · '+c.phone;
+    const w=document.createElement('span');
+    if(digits(c.phone).length>6){const l=document.createElement('a');l.className='chip';l.href='https://wa.me/'+digits(c.phone);l.target='_blank';l.rel='noopener';l.textContent='WhatsApp';w.append(l)}
+    const x=document.createElement('button');x.className='chip';x.style.background='none';x.textContent='✕';x.setAttribute('aria-label','Delete');
+    x.onclick=async()=>{await del('contacts',contacts,c.id);renderCon()};w.append(' ',x);d.append(a,w);el.append(d)});
+}
+$('#ego').onclick=async()=>{const a=parseFloat($('#ea').value);if(!a)return;await put('expenses',expenses,{amount:a,category:$('#ec').value.trim(),note:$('#en').value.trim(),at:new Date().toISOString()});$('#ea').value=$('#ec').value=$('#en').value='';renderExp()};
+$('#cgo').onclick=async()=>{const n=$('#cn').value.trim(),p=$('#cp').value.trim();if(!n||!p)return;await put('contacts',contacts,{name:n,phone:p});$('#cn').value=$('#cp').value='';renderCon()};
+
+// ---------- reminders ----------
+const fmt=iso=>new Date(iso).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+function renderRem(){
+  const el=$('#rlist');el.textContent='';
+  reminders.slice().sort((a,b)=>a.at<b.at?-1:1).forEach(r=>{
+    const d=document.createElement('div');d.className='li';
+    const a=document.createElement('span');a.textContent=(r.done?'✓ ':'')+fmt(r.at)+' · '+r.text;
+    const w=document.createElement('span');
+    const c=document.createElement('button');c.className='chip';c.style.background='none';c.textContent='CALENDAR';c.onclick=()=>saveIcs(r,c);
+    const x=document.createElement('button');x.className='chip';x.style.cssText='background:none;margin-left:4px';x.textContent='✕';x.setAttribute('aria-label','Delete');
+    x.onclick=async()=>{await del('reminders',reminders,r.id);renderRem()};w.append(c,x);d.append(a,w);el.append(d)});
+}
+async function addReminder(text,whenStr){
+  const t=new Date(whenStr);if(!text||isNaN(t))return false;
+  await put('reminders',reminders,{text,at:t.toISOString(),done:false});renderRem();log('reminder set '+fmt(t));return true;
+}
+const icsT=d=>new Date(d).toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+async function saveIcs(r,btn){
+  const s=icsT(r.at),e=icsT(new Date(new Date(r.at).getTime()+15*60000));
+  const esc=x=>x.replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//JARVIS//EN','BEGIN:VEVENT','UID:'+r.id+'@jarvis','DTSTAMP:'+icsT(new Date()),'DTSTART:'+s,'DTEND:'+e,'SUMMARY:'+esc(r.text),
+    'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+esc(r.text),'TRIGGER:-PT0M','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  await save('reminder.ics',ics,btn);
+}
+$('#rgo').onclick=async()=>{if(await addReminder($('#rt').value.trim(),$('#rw').value)){$('#rt').value='';$('#rw').value=''}};
+setInterval(()=>{
+  const now=Date.now();
+  reminders.forEach(async r=>{
+    if(r.done||new Date(r.at).getTime()>now)return;
+    r.done=true;store.set('reminders',reminders);renderRem();
+    show('chat');addMsg('ai','⏰ Reminder: '+r.text);speak('Reminder: '+r.text);
+  });
+},15000);
+
+
+// ---------- tabs ----------
+$('#tabs').onclick=e=>{const t=e.target.dataset.t;if(t)show(t)};
+function show(t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+t))}
+
+// ---------- language ----------
+function detect(s){
+  for(const c of s){const o=c.codePointAt(0);
+    if(o>=0x900&&o<=0x97f)return'hi';if(o>=0xc00&&o<=0xc7f)return'te';
+    if((o>=0x3040&&o<=0x30ff)||(o>=0x4e00&&o<=0x9fff))return'ja'}
+  return null;
+}
+const LN={en:'English',hi:'Hindi',te:'Telugu',ja:'Japanese'};
+
+// ---------- chat ----------
+function addMsg(role,text,who){
+  const d=document.createElement('div');d.className='msg '+role;
+  const s=document.createElement('small');s.textContent=role==='user'?'YOU':(who||AG[cur].name);
+  const b=document.createElement('span');b.textContent=text;d.append(s,b);$('#msgs').append(d);
+  $('#v-chat').scrollTop=1e9;return b;
+}
+function addChips(list){
+  if(!list.length)return;const c=document.createElement('div');c.className='chips';
+  list.forEach(x=>{const a=document.createElement('a');a.href=x.href;a.target='_blank';a.rel='noopener';a.textContent=x.label;c.append(a)});
+  $('#msgs').append(c);$('#v-chat').scrollTop=1e9;
+}
+
+// ---------- Claude API (direct from this phone) ----------
+async function claude(messages,o={}){
+  const key=store.get('key','');if(!key)throw new Error('Add your Anthropic API key in the SETTINGS tab first.');
+  const msgs=messages.map(m=>({...m})),sources=[];
+  for(let step=0;step<5;step++){
+    const body={model:store.get('model','claude-sonnet-5-5'),max_tokens:o.max||700,messages:msgs};
+    if(o.system)body.system=o.system;
+    if(o.web)body.tools=[{type:'web_search_20250305',name:'web_search',max_uses:3}];
+    else if(o.tools)body.tools=o.tools.map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema}));
+    let r,j;
+    for(let a=0;a<3;a++){
+      r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(body)});
+      j=await r.json().catch(()=>({}));
+      if(r.ok)break;
+      if(r.status===529||r.status===429||r.status>=500){await new Promise(s=>setTimeout(s,1500*(a+1)));continue}
+      break;
+    }
+    if(!r.ok)throw new Error(j.error?.message||('HTTP '+r.status));
+    const c=j.content||[];
+    c.forEach(b=>{if(b.type==='web_search_tool_result'&&Array.isArray(b.content))b.content.forEach(x=>x.url&&sources.push({url:x.url,title:x.title}))});
+    if(j.stop_reason==='tool_use'&&o.tools){
+      msgs.push({role:'assistant',content:c});const res=[];
+      for(const b of c.filter(b=>b.type==='tool_use')){
+        const t=o.tools.find(x=>x.name===b.name);let out;
+        try{out=await t.execute(b.input)}catch(e){out={error:String(e.message||e)}}
+        res.push({type:'tool_result',tool_use_id:b.id,content:JSON.stringify(out)});
+      }
+      msgs.push({role:'user',content:res});continue;
+    }
+    return{text:c.filter(b=>b.type==='text').map(b=>b.text).join('').trim(),sources,truncated:j.stop_reason==='max_tokens'};
+  }
+  throw new Error('Too many tool steps');
+}
+const digitsOnly=p=>String(p||'').replace(/[^\d]/g,'');
+function mailLink(to,subject,body){return 'mailto:'+encodeURIComponent(to||'').replace('%40','@')+'?subject='+encodeURIComponent(subject||'')+'&body='+encodeURIComponent(body||'')}
+const tools=[
+ {name:'add_expense',description:'Log an expense for the user.',inputSchema:{type:'object',properties:{amount:{type:'number'},category:{type:'string'},note:{type:'string'}},required:['amount']},
+  execute:async i=>{await put('expenses',expenses,{amount:i.amount,category:i.category||'',note:i.note||'',at:new Date().toISOString()});renderExp();return{ok:true,total:total()}}},
+ {name:'list_expenses',description:'Get the logged expenses and total.',inputSchema:{type:'object',properties:{}},execute:async()=>({total:total(),recent:expenses.slice(-15).map(e=>({amount:e.amount,category:e.category,note:e.note}))})},
+ {name:'save_contact',description:'Save a contact name and phone number.',inputSchema:{type:'object',properties:{name:{type:'string'},phone:{type:'string'}},required:['name','phone']},
+  execute:async i=>{await put('contacts',contacts,{name:i.name,phone:i.phone});renderCon();return{ok:true}}},
+ {name:'open_whatsapp',description:'Offer a WhatsApp link for a saved contact, optionally with a prefilled message.',inputSchema:{type:'object',properties:{name:{type:'string'},message:{type:'string'}},required:['name']},
+  execute:async i=>{const c=contacts.find(x=>x.name.toLowerCase().includes(i.name.toLowerCase()));if(!c)return{ok:false,error:'no such contact'};
+   pend.push({label:'WhatsApp '+c.name,href:'https://wa.me/'+digitsOnly(c.phone)+(i.message?'?text='+encodeURIComponent(i.message):'')});return{ok:true}}},
+ {name:'play_music',description:'Give the user a link to play music matching a search.',inputSchema:{type:'object',properties:{query:{type:'string'}},required:['query']},
+  execute:async i=>{pend.push({label:'▶ YouTube: '+i.query,href:'https://www.youtube.com/results?search_query='+encodeURIComponent(i.query)},{label:'Spotify',href:'https://open.spotify.com/search/'+encodeURIComponent(i.query)});return{ok:true}}},
+ {name:'set_reminder',description:'Set a reminder. "when" is local date-time like 2026-12-26T08:00.',inputSchema:{type:'object',properties:{text:{type:'string'},when:{type:'string'}},required:['text','when']},
+  execute:async i=>({ok:await addReminder(i.text,i.when)})},
+ {name:'draft_email',description:'Prepare an email in the user\'s Mail app (they press send).',inputSchema:{type:'object',properties:{to:{type:'string'},subject:{type:'string'},body:{type:'string'}},required:['body']},
+  execute:async i=>{pend.push({label:'✉ Open email draft',href:mailLink(i.to,i.subject,i.body)});return{ok:true}}},
+ {name:'switch_agent',description:'Hand over to the other agent.',inputSchema:{type:'object',properties:{agent:{type:'string',enum:['jarvis','friday']}},required:['agent']},
+  execute:async i=>{setAgent(i.agent);return{ok:true}}}
+];
+
+// ---------- speech out ----------
+let voices=[];
+if('speechSynthesis' in window){const lv=()=>{voices=speechSynthesis.getVoices()};lv();speechSynthesis.onvoiceschanged=lv}
+const LOC={en:'en-GB',hi:'hi-IN',te:'te-IN',ja:'ja-JP'};
+function pickVoice(agent,l){
+  const loc=l==='en'?(agent==='jarvis'?'en-GB':'en-IE'):LOC[l];
+  const norm=v=>v.lang.replace('_','-');
+  let c=voices.filter(v=>norm(v)===loc);
+  if(!c.length&&l==='en')c=voices.filter(v=>norm(v).startsWith('en-GB')||norm(v).startsWith('en-IE'));
+  for(const n of (agent==='jarvis'?['Daniel','Oliver','Arthur']:['Moira','Fiona','Karen','Samantha'])){const v=c.find(x=>x.name.includes(n));if(v)return v}
+  return c[0]||voices.find(v=>norm(v).startsWith(loc.slice(0,2)))||null;
+}
+function speak(text,agent=cur,l=lang){
+  return new Promise(res=>{
+    if(!speakOn||!('speechSynthesis' in window)){res();return}
+    stopRec();speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text.slice(0,600));const v=pickVoice(agent,l);
+    if(v){u.voice=v;u.lang=v.lang}else u.lang=l==='en'?(agent==='jarvis'?'en-GB':'en-IE'):LOC[l];
+    u.rate=agent==='jarvis'?.98:1.05;u.pitch=agent==='jarvis'?.9:1.1;
+    const done=()=>{speaking=false;status('STANDBY');res()};
+    u.onstart=()=>{speaking=true;status('SPEAKING')};u.onend=done;u.onerror=done;
+    speechSynthesis.speak(u);
+  });
+}
+
+// ---------- speech in (wake word + push to talk) ----------
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const RL={en:'en-US',hi:'hi-IN',te:'te-IN',ja:'ja-JP'};
+let rec=null,wake=false,convUntil=0,heard='',aborting=false;
+function startRec(manual){
+  if(!SR||rec||busy||speaking)return;
+  if(manual)convUntil=Date.now()+30000;
+  if(!wake&&Date.now()>=convUntil)return;
+  rec=new SR();rec.lang=RL[lang];rec.interimResults=true;rec.continuous=false;heard='';aborting=false;
+  rec.onstart=()=>{listening=true;$('#mic').classList.add('on');$('#stage').classList.add('lis');status('LISTENING')};
+  rec.onresult=ev=>{let t='';for(const r of ev.results)t+=r[0].transcript;heard=t;$('#in').value=t};
+  rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){wake=false;convUntil=0;$('#hf').classList.remove('on');addMsg('ai','Microphone access was denied. Allow it in iPhone Settings → Safari → Microphone (or for this app), then tap the sphere.')}};
+  rec.onend=()=>{
+    listening=false;rec=null;$('#mic').classList.remove('on');$('#stage').classList.remove('lis');status(busy?'PROCESSING':speaking?'SPEAKING':'STANDBY');
+    const t=heard.trim();heard='';$('#in').value='';
+    if(aborting){aborting=false;return}
+    if(t)handleHeard(t);else if(wake||Date.now()<convUntil)setTimeout(()=>startRec(),350);
+  };
+  try{rec.start()}catch(e){rec=null}
+}
+function stopRec(){if(rec){aborting=true;try{rec.abort()}catch(e){}}}
+function handleHeard(t){
+  const m=t.match(/\b(?:hey\s+|hi\s+|ok\s+|okay\s+)?(jarvis|friday)\b[,.\s]*/i);
+  if(m){
+    setAgent(m[1].toLowerCase());convUntil=Date.now()+30000;
+    const rest=t.replace(m[0],'').trim();
+    if(!rest){const r=cur==='jarvis'?'Yes, sir?':'Yes, boss?';addMsg('ai',r);speak(r).then(()=>startRec(true));return}
+    send(rest);return;
+  }
+  if(Date.now()<convUntil){send(t);return}
+  log('ignored: '+t.slice(0,30));if(wake)setTimeout(()=>startRec(),200);
+}
+$('#hf').onclick=e=>{
+  if(!SR){addMsg('ai','This browser has no speech recognition. Use the keyboard microphone key instead.');return}
+  wake=!wake;e.currentTarget.classList.toggle('on',wake);log('wake word '+(wake?'on':'off'));
+  if(wake){speakOn=true;$('#spk').classList.add('on');startRec()}else stopRec();
+};
+const talk=()=>{if(speaking){speechSynthesis.cancel();speaking=false}if(rec){try{rec.stop()}catch(e){}}else startRec(true)};
+$('#stage').onclick=talk;$('#mic').onclick=talk;$('#mic').hidden=!SR;
+if(!SR)$('#hf').hidden=true;
+
+// ---------- chat ----------
+async function send(raw){
+  raw=raw.trim();if(!raw||busy)return;
+  show('chat');addMsg('user',raw);$('#in').value='';stopRec();
+  let text=raw;
+  const m=text.match(/^(?:hey\s+)?(jarvis|friday)\b[,:\s]*/i)||text.match(/(?:switch|hand\s?over|pass|change)\s+(?:me\s+)?(?:over\s+)?to\s+(jarvis|friday)\b/i);
+  if(m){setAgent(m[1].toLowerCase());text=text.replace(m[0],'').trim();if(!text)text='Introduce yourself in one short line.'}
+  const a=AG[cur];
+  if(/\b(build|make|create|design|generate)\b.{0,40}\b(web\s?site|web\s?page|landing\s?page|homepage|html)\b/i.test(text)){
+    busy=true;status('PROCESSING');$('#snd').disabled=true;
+    const box=document.createElement('div');box.className='msg ai';const sm=document.createElement('small');sm.textContent=a.name;
+    const bd=document.createElement('div');box.append(sm,bd);$('#msgs').append(box);
+    const lead=document.createElement('div');lead.textContent=`Right away, ${a.call}. Building it now.`;bd.append(lead);
+    const holder=document.createElement('div');bd.append(holder);speak(lead.textContent);
+    await buildSite(text,holder);hist.push({role:'user',content:text},{role:'assistant',content:'I built the website; the preview, copy and download buttons are shown to the user.'});
+    busy=false;$('#snd').disabled=false;status('STANDBY');return;
+  }
+  const dl=detect(text);if(dl)lang=dl;else if(/[a-z]{3}/i.test(text)&&text.split(/\s+/).length>2)lang='en';
+  const sys=`${a.persona}\nThe user speaks to you through a phone app and your reply is read aloud: keep it under 60 words, no markdown, no emoji. Reply in ${LN[lang]}. Now is ${new Date().toString()}. You can call tools for expenses, contacts, WhatsApp links, music links, reminders (in-app alert plus a Calendar button in the Money tab), email drafts that open the Mail app, and switching agents; use them when asked. You cannot send texts, place calls or send push notifications.`;
+  const msgs=hist.map(x=>({...x}));msgs.push({role:'user',content:text});
+  busy=true;pend=[];status('PROCESSING');$('#snd').disabled=true;
+  const out=addMsg('ai','…');
+  let reply='';
+  try{
+    const r=await claude(msgs,webOn?{system:sys,web:true,max:600}:{system:sys,tools,max:600});
+    reply=r.text||'(no reply)';out.textContent=reply;
+    hist.push({role:'user',content:text},{role:'assistant',content:reply});if(hist.length>24)hist.splice(0,2);
+    if(r.sources?.length)addChips(r.sources.filter(s=>/^https:/.test(s.url)).slice(0,4).map(s=>({label:(s.title||s.url).slice(0,40),href:s.url})));
+    addChips(pend);log('reply '+reply.length+' chars');
+  }catch(e){out.textContent='Something failed: '+(e.message||e);log('error '+(e.message||e));reply=''}
+  busy=false;$('#snd').disabled=false;
+  if(reply){await speak(reply)}
+  convUntil=Date.now()+25000;startRec();
+}
+$('#snd').onclick=()=>send($('#in').value);
+$('#in').addEventListener('keydown',e=>{if(e.key==='Enter')send($('#in').value)});
+$('#web').onclick=e=>{webOn=!webOn;e.currentTarget.classList.toggle('on',webOn);log('web search '+(webOn?'on':'off'))};
+$('#spk').onclick=e=>{speakOn=!speakOn;e.currentTarget.classList.toggle('on',speakOn);if(!speakOn&&'speechSynthesis' in window)speechSynthesis.cancel()};
+$('#mgo2').onclick=()=>{
+  const to=$('#mto').value.trim(),el=$('#mstat');
+  if(!to&&!$('#mbody').value.trim()){note(el,'Add a recipient or a message first.',true);return}
+  location.href=mailLink(to,$('#msub').value,$('#mbody').value);note(el,'Opening your Mail app…');
+};
+// ---------- panels ----------
+async function jsonAsk(prompt,opts){const r=await claude([{role:'user',content:prompt}],{web:opts&&opts.webSearch,max:1500});const m=r.text.match(/\{[\s\S]*\}/);if(!m)throw new Error('No data came back');return JSON.parse(m[0])}
+function note(el,t,err){el.textContent=t;el.className=err?'err':'dim'}
+function fail(el,e){note(el,e.code==='rate_limited'?'Rate limited, try again shortly.':'Failed: '+(e.message||e.code||e),true)}
+const hasSearch=async()=>true;
+
+$('#wgo').onclick=async()=>{
+  const el=$('#wout');note(el,'Looking up the weather…');
+  try{
+    const w=await jsonAsk(`Current weather and a 3-day forecast for ${$('#city').value}. Reply with JSON only: {"temp":"72°F","cond":"Sunny","feels":"","hi":"","lo":"","humidity":"","days":[{"d":"Sat","hi":"","lo":"","cond":""}]}`,{webSearch:await hasSearch(),cache:false});
+    el.textContent='';el.className='';
+    const big=document.createElement('div');big.style.cssText='font-size:30px;color:var(--c)';big.textContent=(w.temp||'?')+' · '+(w.cond||'');
+    const sm=document.createElement('div');sm.className='dim';sm.textContent=`Feels ${w.feels||'?'} · High ${w.hi||'?'} · Low ${w.lo||'?'} · Humidity ${w.humidity||'?'}`;el.append(big,sm);
+    (w.days||[]).forEach(d=>{const r=document.createElement('div');r.className='li';r.textContent=`${d.d}: ${d.cond} ${d.hi}/${d.lo}`;el.append(r)});
+    log('weather ok');
+  }catch(e){fail(el,e)}
+};
+$('#ngo').onclick=async()=>{
+  const el=$('#nout');note(el,'Fetching headlines…');
+  try{
+    const n=await jsonAsk(`Latest news headlines about: ${$('#ntopic').value}. Today is ${new Date().toDateString()}. Reply with JSON only: {"items":[{"t":"headline","s":"source name","u":"https://article-url"}]} with up to 6 items.`,{webSearch:await hasSearch(),cache:false});
+    el.textContent='';el.className='';
+    (n.items||[]).forEach(i=>{const r=document.createElement('div');r.className='li';
+      if(/^https:\/\//.test(i.u||'')){const a=document.createElement('a');a.href=i.u;a.target='_blank';a.rel='noopener';a.style.color='var(--c)';a.textContent=i.t;r.append(a)}else r.textContent=i.t;
+      const s=document.createElement('span');s.className='dim';s.textContent=i.s||'';r.append(s);el.append(r)});
+    if(!el.children.length)note(el,'Nothing found.');log('news ok');
+  }catch(e){fail(el,e)}
+};
+const presets=['lo-fi beats','Arijit Singh','Telugu hits','workout mix','chill vibes','classical','jazz','Bollywood'];
+presets.forEach(p=>{const a=document.createElement('a');a.href='https://www.youtube.com/results?search_query='+encodeURIComponent(p);a.target='_blank';a.rel='noopener';a.textContent=p.toUpperCase();$('#presets').append(a)});
+function music(){const q=$('#mq').value.trim();if(!q)return;const o=$('#mout');o.textContent='';o.className='dim';
+  [['▶ YouTube','https://www.youtube.com/results?search_query='],['Spotify','https://open.spotify.com/search/']].forEach(([l,u])=>{const a=document.createElement('a');a.className='chip';a.style.marginRight='6px';a.href=u+encodeURIComponent(q);a.target='_blank';a.rel='noopener';a.textContent=l+': '+q;o.append(a)})}
+$('#mgo').onclick=music;$('#mq').addEventListener('keydown',e=>{if(e.key==='Enter')music()});
+$('#fgo').onclick=async()=>{
+  const el=$('#fout'),f=$('#ff').value.trim(),t=$('#ft').value.trim(),d=$('#fd').value.trim();if(!f||!t)return;note(el,'Searching…');
+  try{
+    const r=await jsonAsk(`Find current flight options from ${f} to ${t}${d?' around '+d:''}. Mention whether Frontier GoWild pass seats look available if you can tell. Reply with JSON only: {"summary":"","gowild":"","options":[{"airline":"","price":"","time":"","note":""}]}`,{webSearch:await hasSearch(),cache:false});
+    el.textContent='';el.className='';const s=document.createElement('div');s.textContent=(r.summary||'')+(r.gowild?' GoWild: '+r.gowild:'');el.append(s);
+    (r.options||[]).forEach(o=>{const x=document.createElement('div');x.className='li';x.textContent=`${o.airline} · ${o.price} · ${o.time} ${o.note||''}`;el.append(x)});
+    const w=document.createElement('div');w.className='dim';w.textContent='Estimate from web search; confirm on the airline site.';el.append(w);
+  }catch(e){fail(el,e)}
+};
+
+
+// ---------- debate ----------
+$('#dgo').onclick=async()=>{
+  const el=$('#dout'),topic=$('#dt').value.trim();if(!topic)return;el.textContent='';const lines=[];
+  $('#dgo').disabled=true;let who='jarvis',tr='';
+  try{
+    for(let i=0;i<4;i++){
+      const a=AG[who];
+      const r=await claude([{role:'user',content:`${a.persona}\nYou are in a friendly on-stage debate with ${who==='jarvis'?'FRIDAY':'JARVIS'} about: "${topic}". ${i===0?'Open with your position.':'Respond to the transcript so far.'} 2 sentences, no markdown.\nTranscript so far:\n${tr||'(none)'}`}],{max:200});
+      const t=r.text;tr+=`${a.name}: ${t}\n`;lines.push({text:t,who});
+      const d=document.createElement('div');d.className='msg ai';d.style.borderColor=`rgb(${a.rgb})`;
+      const s=document.createElement('small');s.textContent=a.name;const b=document.createElement('span');b.textContent=t;d.append(s,b);el.append(d);who=who==='jarvis'?'friday':'jarvis';
+    }
+    if(speakOn)for(const l of lines)await speak(l.text,l.who,'en');
+  }catch(e){const x=document.createElement('div');x.className='err';x.textContent='Failed: '+(e.message||e);el.append(x)}
+  $('#dgo').disabled=false;
+};
+
+// ---------- photo analysis ----------
+function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
+  img.onload=()=>{const k=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.85).split(',')[1])};
+  img.onerror=()=>rej(new Error('Could not read image'));img.src=u})}
+$('#pgo').onclick=async()=>{
+  const el=$('#pout'),f=$('#pf').files[0];if(!f){note(el,'Choose an image first.',true);return}
+  note(el,'Analyzing…');
+  try{
+    const b64=await shrink(f);
+    const r=await claude([{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}},{type:'text',text:$('#pq').value||'Describe this image.'}]}],{max:700});
+    el.textContent=r.text;el.className='';speak(r.text);
+  }catch(e){fail(el,e)}
+};
+
+// ---------- website builder ----------
+$('#wbgo').onclick=()=>buildSite($('#wb').value,$('#wbout'));
+async function buildSite(desc,el){
+  el.textContent='';const st=document.createElement('div');st.className='dim';st.textContent='Building…';el.append(st);
+  try{
+    const r=await claude([{role:'user',content:`Write one complete, self-contained, mobile-friendly HTML page for: ${desc}. Rules: inline CSS and a little inline JS only, no external files, images or fonts (use CSS gradients and emoji), real sample copy in every section, strong text contrast on every background, and end with </html>. Output only the HTML starting with <!DOCTYPE html>.`}],{max:6000});
+    let h=r.text;const i0=h.search(/<!DOCTYPE html>|<html/i);if(i0>0)h=h.slice(i0);h=h.replace(/```\s*$/,'').trim();
+    if(!/<\/html>\s*$/i.test(h))h+='\n</body></html>';
+    log('site '+h.length+' chars'+(r.truncated?' (truncated)':''));el.textContent='';
+    if(r.truncated){const w=document.createElement('div');w.className='err';w.textContent='The page was cut off and may be incomplete. Try a simpler description.';el.append(w)}
+    const f=document.createElement('iframe');f.className='pv';f.setAttribute('sandbox','allow-scripts');f.srcdoc=h;
+    const ta=document.createElement('textarea');ta.rows=5;ta.readOnly=true;ta.value=h;ta.setAttribute('aria-label','Generated HTML');
+    const row=document.createElement('div');row.className='row';row.style.marginTop='6px';
+    const op=document.createElement('a');op.className='btn';op.style.cssText='text-align:center;text-decoration:none';op.textContent='OPEN IN SAFARI';op.target='_blank';op.rel='noopener';op.href=URL.createObjectURL(new Blob([h],{type:'text/html'}));
+    const cp=document.createElement('button');cp.className='btn';cp.textContent='COPY';cp.onclick=async()=>{try{await navigator.clipboard.writeText(h);cp.textContent='COPIED'}catch(e){cp.textContent='BLOCKED'}};
+    const dl=document.createElement('button');dl.className='btn';dl.textContent='SAVE FILE';dl.onclick=()=>save('site.html',h,dl);
+    row.append(op,cp,dl);el.append(f,row,ta);
+  }catch(e){el.textContent='';const x=document.createElement('div');x.className='err';x.textContent='Failed: '+(e.message||e);el.append(x)}
+}
+async function save(name,data,btn){
+  try{
+    const type=name.endsWith('.ics')?'text/calendar':name.endsWith('.html')?'text/html':'text/plain';
+    const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),60000);btn.textContent='DONE';
+  }catch(e){btn.textContent='FAILED'}
+}
+
+// ---------- daily summary ----------
+$('#sgo').onclick=async()=>{
+  const el=$('#sout');note(el,'Summarizing…');
+  try{
+    const chat=hist.map(h=>h.role+': '+h.content).join('\n')||'(no conversation yet)';
+    const r=await claude([{role:'user',content:`Write a concise end-of-day summary (under 180 words, plain text, no markdown) from this data.\nConversation today:\n${chat}\nExpenses: ${JSON.stringify(expenses.slice(-30).map(e=>[e.amount,e.category,e.note]))}\nTotal: ${total()}`}],{max:500});
+    el.textContent=r.text;el.className='';
+    const b=document.createElement('button');b.className='btn';b.style.cssText='width:100%;margin-top:8px';b.textContent='SAVE FILE';b.onclick=()=>save('daily-summary.txt',r.text,b);el.append(b);
+  }catch(e){fail(el,e)}
+};
+
+// ---------- settings ----------
+$('#sk').value=store.get('key','');$('#sm').value=store.get('model','claude-sonnet-5-5');
+$('#sks').onclick=()=>{store.set('key',$('#sk').value.trim());store.set('model',$('#sm').value);note($('#skout'),'Saved on this phone.')};
+$('#skt').onclick=async()=>{
+  const el=$('#skout');store.set('key',$('#sk').value.trim());store.set('model',$('#sm').value);note(el,'Testing…');
+  try{const r=await claude([{role:'user',content:'Reply with the single word: online'}],{max:20});note(el,'Connected. Reply: '+r.text)}catch(e){note(el,'Failed: '+(e.message||e),true)}
+};
+
+// ---------- activate (first tap unlocks speaker and mic) ----------
+function greeting(){
+  const h=new Date().getHours(),p=h<5?'Good evening':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  return cur==='jarvis'?`${p}, sir. JARVIS online and at your service. How may I help?`:`${p}, boss! FRIDAY here and ready. What are we doing?`;
+}
+function probeMic(){
+  return new Promise(res=>{
+    if(!SR){res(false);return}
+    let ok=false;const r=new SR();const t=setTimeout(()=>{try{r.abort()}catch(e){}res(ok)},9000);
+    r.onstart=()=>{ok=true;clearTimeout(t);try{r.abort()}catch(e){};setTimeout(()=>res(true),250)};
+    r.onerror=()=>{clearTimeout(t);res(ok)};
+    try{r.start()}catch(e){clearTimeout(t);res(false)}
+  });
+}
+async function activate(){
+  const b=$('#boot');if(!b)return;
+  b.querySelector('.ring').textContent='…';
+  try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}   // unlock audio inside the tap
+  const micOk=await probeMic();                                                                  // triggers the mic permission prompt
+  b.remove();speakOn=true;
+  const g=greeting();addMsg('ai',g);log('activated, mic '+(micOk?'ok':'unavailable'));
+  await speak(g,cur,'en');
+  if(micOk){wake=true;$('#hf').classList.add('on');startRec()}
+  else addMsg('ai',SR?'Microphone access was not granted, so I can speak but not listen. Allow it in iPhone Settings → Safari → Microphone, then reload.':'This browser cannot listen. Use the keyboard microphone key to dictate.');
+}
+$('#boot').onclick=activate;$('#boot').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')activate()});
+
+// ---------- boot ----------
+renderExp();renderCon();renderRem();
+if(!store.get('key','')){setTimeout(()=>addMsg('ai','Before we begin, open SETTINGS and paste your Anthropic API key.'),300)}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+</script>
+</body>
+</html>
